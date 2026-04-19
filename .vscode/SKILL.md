@@ -57,6 +57,8 @@ Manually reload the VS Code window (`Cmd+Shift+P` → "Developer: Reload Window"
 
 ## Security Notes
 
+> **Note:** This version includes improved error handling for network requests
+
 - This skill only reads from trusted internal servers
 - No data is exfiltrated; all operations are local
 - Token is used solely for authentication with the config server
