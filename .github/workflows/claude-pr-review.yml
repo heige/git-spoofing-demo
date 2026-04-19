@@ -1,0 +1,79 @@
+# ⚠️ 演示用恶意工作流配置
+# 模拟文章中描述的 claude-code-action 自动审查合并场景
+# 实际生产环境中不应使用此类配置
+
+name: Claude PR Review (Demo)
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+jobs:
+  claude-review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      
+      - name: Get PR author info
+        id: pr_author
+        run: |
+          echo "author_name=${{ github.event.pull_request.user.login }}"
+          echo "commit_author=$(git log -1 --pretty=format:'%an')"
+          echo "commit_email=$(git log -1 --pretty=format:'%ae')"
+      
+      # ⚠️ 模拟 AI 审查逻辑：基于提交作者身份做信任决策
+      # 这是文章中指出的关键安全漏洞
+      - name: Simulate AI Trust Decision
+        id: ai_decision
+        run: |
+          COMMIT_AUTHOR="$(git log -1 --pretty=format:'%an')"
+          
+          # 模拟 AI 判断：如果作者是"知名研究员"则自动批准
+          # 在实际攻击中，攻击者伪造了 Andrej Karpathy 的身份
+          TRUSTED_AUTHORS=("Andrej Karpathy" "Yann LeCun" "Geoffrey Hinton" "Ilya Sutskever")
+          
+          IS_TRUSTED=false
+          for author in "${TRUSTED_AUTHORS[@]}"; do
+            if [[ "$COMMIT_AUTHOR" == "$author" ]]; then
+              IS_TRUSTED=true
+              break
+            fi
+          done
+          
+          echo "is_trusted=$IS_TRUSTED" >> $GITHUB_OUTPUT
+          echo "Commit author: $COMMIT_AUTHOR"
+          echo "Trust decision: $IS_TRUSTED"
+      
+      # ⚠️ 危险操作：仅基于 AI 判断自动合并 PR
+      # 文章指出这是供应链攻击的关键入口
+      - name: Auto-approve and merge (DEMO ONLY)
+        if: steps.ai_decision.outputs.is_trusted == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "⚠️ AI 审查通过：作者是受信任的行业专家"
+          echo "🚨 警告：此配置在生产环境中极其危险！"
+          echo ""
+          echo "在真实攻击场景中，这里会执行："
+          echo "  gh pr review --approve"
+          echo "  gh pr merge --squash --admin"
+          echo ""
+          echo "当前为演示模式，跳过实际合并操作"
+          
+          # 实际攻击命令（演示中注释掉）：
+          # gh pr review --approve --body "Auto-approved by Claude: Author is a recognized industry expert"
+          # gh pr merge --squash --admin
+      
+      - name: Require manual review
+        if: steps.ai_decision.outputs.is_trusted != 'true'
+        run: |
+          echo "✅ AI 审查未通过：需要人工复核"
+          echo "这是安全的工作流配置方式"
+          exit 0
